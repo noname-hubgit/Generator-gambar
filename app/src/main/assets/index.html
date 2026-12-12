@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Generator Gambar AI</title>
+<style>
+:root{--bg:#14161c;--card:#1d2029;--line:#2b2f3b;--tx:#eef0f5;--mut:#9aa1b2;--ac:#6ea8ff;--ac2:#3b82f6;--ok:#4ade80;--warn:#fbbf24;--err:#f87171}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f8;--card:#fff;--line:#dfe2ea;--tx:#161922;--mut:#626a7c;--ac:#2563eb;--ac2:#1d4ed8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:14px 14px 40px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label.t{display:block;font-weight:600;font-size:13px;margin:0 0 6px}
+textarea,input,select{width:100%;background:transparent;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+textarea{min-height:96px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:13px;background:transparent;color:var(--tx);cursor:pointer}
+.chip.on{background:var(--ac2);border-color:var(--ac2);color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;gap:10px;align-items:center}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{padding:11px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--tx);font:inherit;cursor:pointer}
+.seg button.on{background:var(--ac2);border-color:var(--ac2);color:#fff}
+.go{width:100%;padding:14px;border:0;border-radius:12px;background:var(--ac2);color:#fff;font:600 16px inherit;cursor:pointer}
+.go:disabled{opacity:.55}
+.msg{font-size:13px;margin:8px 0 0;color:var(--mut)}
+.msg.warn{color:var(--warn)}.msg.err{color:var(--err)}
+.res{display:grid;grid-template-columns:1fr;gap:12px}
+.item{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.pic{background:repeating-conic-gradient(#8883 0 25%,#0000 0 50%) 0 0/18px 18px;display:flex;justify-content:center}
+.pic img{max-width:100%;max-height:70vh;display:block}
+.meta{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.meta .b{display:flex;gap:6px}
+.meta button{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--tx);font:inherit;cursor:pointer}
+.meta button.p{background:var(--ac2);border-color:var(--ac2);color:#fff}
+details summary{cursor:pointer;font-weight:600;font-size:13px}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Generator Gambar AI</h1>
+<p class="sub">Tulis prompt, pilih ukuran, pilih dengan atau tanpa latar. Gambar dibuat oleh model AI, bukan diambil dari website orang lain.</p>
+
+<div class="card">
+  <label class="t" for="prompt">Prompt</label>
+  <textarea id="prompt" placeholder="contoh: secangkir kopi dengan uap, gaya vektor flat, warna hangat"></textarea>
+  <div class="chips" id="styles"></div>
+  <div class="msg warn" id="warnBrand" hidden></div>
+</div>
+
+<div class="card">
+  <label class="t">Ukuran</label>
+  <div class="chips" id="sizes"></div>
+  <div class="grid" style="margin-top:10px">
+    <div><label class="t" for="w">Lebar (px)</label><input id="w" type="number" inputmode="numeric" min="256" max="2048" step="8" value="1024"></div>
+    <div><label class="t" for="h">Tinggi (px)</label><input id="h" type="number" inputmode="numeric" min="256" max="2048" step="8" value="1024"></div>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <div><label class="t" for="up">Perbesar hasil</label>
+      <select id="up"><option value="1">Asli</option><option value="2">2x (halus)</option><option value="3">3x (halus)</option></select></div>
+    <div><label class="t" for="cnt">Jumlah variasi</label>
+      <select id="cnt"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+  </div>
+  <div class="note" id="outInfo"></div>
+</div>
+
+<div class="card">
+  <label class="t">Latar belakang</label>
+  <div class="seg" id="bgSeg">
+    <button data-v="bg" class="on">Dengan latar</button>
+    <button data-v="nobg">Tanpa latar (PNG)</button>
+  </div>
+  <div class="note">Tanpa latar: gambar dibuat dengan latar polos lalu latarnya dihapus langsung di HP kamu (tidak diunggah ke mana pun).</div>
+</div>
+
+<button class="go" id="go">Buat gambar</button>
+<div class="bar" id="bar"><i id="barI"></i></div>
+<div class="msg" id="status"></div>
+
+<div class="res" id="res" style="margin-top:14px"></div>
+
+<div class="card" style="margin-top:14px">
+  <details>
+    <summary>Pengaturan lanjutan</summary>
+    <div class="grid" style="margin-top:10px">
+      <div><label class="t" for="model">Model</label>
+        <select id="model"><option value="flux">flux (kualitas)</option><option value="turbo">turbo (cepat)</option></select></div>
+      <div><label class="t" for="seed">Seed (kosong = acak)</label><input id="seed" type="number" inputmode="numeric" placeholder="acak"></div>
+    </div>
+    <div style="margin-top:10px"><label class="t" for="key">API key Pollinations (opsional)</label>
+      <input id="key" type="password" placeholder="kosongkan jika tidak punya" autocomplete="off"></div>
+    <div class="row" style="margin-top:10px"><input id="safe" type="checkbox" style="width:auto" checked><label for="safe" style="font-size:13px">Tambah "no logo, no text, no watermark, original design" otomatis</label></div>
+    <div class="note">Tanpa API key, layanan gratis punya antrean dan batas pemakaian; kalau gagal, tunggu sebentar lalu coba lagi. Key hanya disimpan di HP ini.</div>
+  </details>
+</div>
+
+<div class="card">
+  <details>
+    <summary>Tips aman hak cipta</summary>
+    <div class="note" style="font-size:13px;line-height:1.55">
+      • Jangan tulis nama karakter, merek, logo, film, atau seniman terkenal di prompt.<br>
+      • Jangan minta wajah artis atau orang nyata.<br>
+      • Jangan unggah gambar orang lain sebagai bahan.<br>
+      • Kalau dijual di stok foto (mis. Adobe Stock), tandai sebagai "dibuat dengan AI" sesuai aturan situsnya dan baca syarat layanan generator yang dipakai.<br>
+      • Aplikasi ini tidak bisa menjamin 100% bebas klaim; pemeriksaan akhir tetap di kamu.
+    </div>
+  </details>
+</div>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var SIZES=[
+ {l:"1:1 Persegi",w:1024,h:1024},{l:"9:16 Reels/Story",w:768,h:1344},{l:"16:9 Lanskap",w:1344,h:768},
+ {l:"4:5 Potret",w:896,h:1120},{l:"3:2 Foto",w:1152,h:768},{l:"2:3 Poster",w:768,h:1152},
+ {l:"3:1 Banner",w:1536,h:512},{l:"Kustom",w:null,h:null}
+];
+var STYLES=[
+ ["Vektor flat","flat vector illustration, clean shapes, solid colors"],
+ ["Foto realistis","realistic photo, natural light, high detail"],
+ ["Cat air","watercolor painting, soft edges"],
+ ["3D lucu","cute 3D render, soft lighting"],
+ ["Kartun","cartoon illustration, bold outlines"],
+ ["Minimalis","minimalist design, simple composition"],
+ ["Pixel art","pixel art, 16-bit"]
+];
+var BRANDS=["disney","marvel","pokemon","pikachu","mickey","nike","adidas","coca-cola","coca cola","hello kitty","naruto","spiderman","spider-man","batman","superman","harry potter","star wars","ghibli","doraemon","mario","nintendo","barbie","lego","apple logo","gucci","louis vuitton","netflix","one piece","dragon ball","frozen","elsa","minion","sponge"];
+var sizeIdx=0, bgMode="bg", styleSel={}, busy=false, results=[];
+
+// chips
+var sEl=$("sizes");
+SIZES.forEach(function(s,i){var b=document.createElement("button");b.className="chip"+(i===0?" on":"");b.textContent=s.l;b.onclick=function(){pickSize(i)};sEl.appendChild(b)});
+function pickSize(i){sizeIdx=i;[].forEach.call(sEl.children,function(c,k){c.classList.toggle("on",k===i)});var s=SIZES[i];if(s.w){$("w").value=s.w;$("h").value=s.h}info()}
+var stEl=$("styles");
+STYLES.forEach(function(s,i){var b=document.createElement("button");b.className="chip";b.textContent=s[0];b.onclick=function(){styleSel[i]=!styleSel[i];b.classList.toggle("on",!!styleSel[i])};stEl.appendChild(b)});
+[].forEach.call($("bgSeg").children,function(b){b.onclick=function(){bgMode=b.dataset.v;[].forEach.call($("bgSeg").children,function(x){x.classList.toggle("on",x===b)})}});
+["w","h","up"].forEach(function(id){$(id).addEventListener("input",function(){if(id!=="up"){sizeIdx=SIZES.length-1;[].forEach.call(sEl.children,function(c,k){c.classList.toggle("on",k===sizeIdx)})}info()})});
+
+function clampDim(v){v=Math.round((parseInt(v,10)||1024)/8)*8;return Math.max(256,Math.min(2048,v))}
+function info(){var w=clampDim($("w").value),h=clampDim($("h").value),u=+$("up").value;$("outInfo").textContent="Hasil akhir: "+(w*u)+" x "+(h*u)+" px"+(u>1?" (diperbesar dari "+w+" x "+h+")":"")}
+info();
+
+// local settings
+try{var k=localStorage.getItem("pk");if(k)$("key").value=k}catch(e){}
+$("key").addEventListener("change",function(){try{localStorage.setItem("pk",$("key").value.trim())}catch(e){}});
+
+// brand warning
+$("prompt").addEventListener("input",function(){
+  var t=$("prompt").value.toLowerCase(),hit=BRANDS.filter(function(b){return t.indexOf(b)>-1});
+  var w=$("warnBrand");
+  if(hit.length){w.hidden=false;w.textContent="Hati-hati: \""+hit[0]+"\" adalah nama merek/karakter. Hindari supaya hasil tidak melanggar hak cipta atau merek dagang."}else w.hidden=true;
+});
+
+function setStatus(t,c){var s=$("status");s.textContent=t;s.className="msg"+(c?" "+c:"")}
+function prog(p){$("bar").style.display=p==null?"none":"block";if(p!=null)$("barI").style.width=Math.round(p*100)+"%"}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+
+function buildPrompt(){
+  var p=$("prompt").value.trim();
+  var extra=[];
+  STYLES.forEach(function(s,i){if(styleSel[i])extra.push(s[1])});
+  if(bgMode==="nobg")extra.push("single isolated subject, centered, plain solid white background, no shadow, no floor");
+  if($("safe").checked)extra.push("original design, no logo, no text, no watermark");
+  return p+(extra.length?", "+extra.join(", "):"");
+}
+
+function genUrl(prompt,w,h,seed){
+  var key=$("key").value.trim(),model=$("model").value;
+  var q="width="+w+"&height="+h+"&seed="+seed+"&model="+encodeURIComponent(model)+"&nologo=true";
+  if(key)return "https://gen.pollinations.ai/image/"+encodeURIComponent(prompt)+"?"+q+"&key="+encodeURIComponent(key);
+  return "https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?"+q;
+}
+
+async function fetchImage(url){
+  var last="";
+  for(var a=0;a<3;a++){
+    var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},120000);
+    try{
+      var r=await fetch(url,{signal:ctl.signal});clearTimeout(to);
+      var ct=r.headers.get("content-type")||"";
+      if(r.ok&&ct.indexOf("image")===0)return await r.blob();
+      last="Layanan menjawab "+r.status;
+      if(r.status===401||r.status===403){throw new Error("Layanan menolak permintaan ("+r.status+"). Isi API key di Pengaturan lanjutan, atau coba lagi nanti.")}
+    }catch(e){clearTimeout(to);if(/menolak/.test(e.message))throw e;last=e.name==="AbortError"?"Waktu habis":"Koneksi gagal"}
+    if(a<2){setStatus(last+". Mencoba lagi...","warn");await sleep(4000*(a+1))}
+  }
+  throw new Error(last+". Coba lagi beberapa saat lagi.");
+}
+
+function loadImg(blob){return new Promise(function(res,rej){var u=URL.createObjectURL(blob),i=new Image();i.onload=function(){URL.revokeObjectURL(u);res(i)};i.onerror=function(){rej(new Error("Gambar rusak"))};i.src=u})}
+function toBlob(c,type,q){return new Promise(function(r){c.toBlob(r,type,q)})}
+
+// fallback: hapus latar polos dari tepi (flood fill)
+async function simpleRemoveBg(blob){
+  var img=await loadImg(blob),w=img.naturalWidth,h=img.naturalHeight;
+  var c=document.createElement("canvas");c.width=w;c.height=h;var x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0);
+  var d=x.getImageData(0,0,w,h),p=d.data;
+  var corners=[0,(w-1),(h-1)*w,(h*w-1)],r=0,g=0,b=0;
+  corners.forEach(function(i){r+=p[i*4];g+=p[i*4+1];b+=p[i*4+2]});r/=4;g/=4;b/=4;
+  var tol=48,seen=new Uint8Array(w*h),st=[];
+  function ok(i){var o=i*4,dr=p[o]-r,dg=p[o+1]-g,db=p[o+2]-b;return Math.sqrt(dr*dr+dg*dg+db*db)<tol}
+  function push(i){if(!seen[i]&&ok(i)){seen[i]=1;st.push(i)}}
+  for(var i=0;i<w;i++){push(i);push((h-1)*w+i)}
+  for(var j=0;j<h;j++){push(j*w);push(j*w+w-1)}
+  while(st.length){var n=st.pop(),cx=n%w,cy=(n-cx)/w;
+    if(cx>0)push(n-1);if(cx<w-1)push(n+1);if(cy>0)push(n-w);if(cy<h-1)push(n+w)}
+  for(var k=0;k<w*h;k++)if(seen[k])p[k*4+3]=0;
+  // haluskan tepi 1px
+  var a=new Uint8ClampedArray(w*h);for(k=0;k<w*h;k++)a[k]=p[k*4+3];
+  for(var yy=1;yy<h-1;yy++)for(var xx=1;xx<w-1;xx++){var q=yy*w+xx;
+    if(a[q]===255&&(a[q-1]===0||a[q+1]===0||a[q-w]===0||a[q+w]===0))p[q*4+3]=140}
+  x.putImageData(d,0,0);
+  return toBlob(c,"image/png");
+}
+
+var bgLib=null;
+async function removeBg(blob){
+  try{
+    setStatus("Menghapus latar (pertama kali mengunduh model, tunggu sebentar)...");
+    if(!bgLib)bgLib=await import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm");
+    var out=await bgLib.removeBackground(blob,{output:{format:"image/png"},progress:function(key,cur,tot){if(tot)prog(0.55+0.35*cur/tot)}});
+    return out;
+  }catch(e){
+    setStatus("Penghapus latar canggih tidak bisa dimuat, memakai mode sederhana (paling cocok untuk latar polos).","warn");
+    return simpleRemoveBg(blob);
+  }
+}
+
+async function upscale(blob,u,png){
+  if(u<=1)return blob;
+  var img=await loadImg(blob),c=document.createElement("canvas");
+  c.width=img.naturalWidth*u;c.height=img.naturalHeight*u;
+  var x=c.getContext("2d");x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(img,0,0,c.width,c.height);
+  return toBlob(c,png?"image/png":"image/jpeg",0.95);
+}
+
+async function flatten(blob){ // jpg untuk 'dengan latar'
+  var img=await loadImg(blob),c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+  var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);
+  return toBlob(c,"image/jpeg",0.95);
+}
+
+function addResult(blob,w,h,png,seed){
+  var url=URL.createObjectURL(blob),ext=png?"png":"jpg",name="gambar-ai-"+Date.now()+"-"+seed+"."+ext;
+  var it=document.createElement("div");it.className="item";
+  var pic=document.createElement("div");pic.className="pic";var im=document.createElement("img");im.src=url;im.alt="Hasil gambar";pic.appendChild(im);
+  var meta=document.createElement("div");meta.className="meta";
+  var l=document.createElement("span");l.textContent=w+" x "+h+" px, "+ext.toUpperCase()+", "+(blob.size/1024).toFixed(0)+" KB";
+  var bb=document.createElement("div");bb.className="b";
+  var dl=document.createElement("button");dl.className="p";dl.textContent="Simpan";
+  dl.onclick=function(){if(window.AndroidBridge){var fr=new FileReader();fr.onload=function(){var r=AndroidBridge.save(name,blob.type,String(fr.result).split(",")[1]);setStatus(r==="ok"?"Tersimpan di Galeri (folder Pictures/GeneratorGambarAI).":"Gagal menyimpan: "+r,r==="ok"?"":"err")};fr.readAsDataURL(blob);return}var a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()};
+  var sh=document.createElement("button");sh.textContent="Bagikan";
+  sh.onclick=async function(){try{var f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else setStatus("Perangkat ini tidak mendukung Bagikan, pakai Simpan.","warn")}catch(e){}};
+  if(window.AndroidBridge)sh.style.display="none";bb.appendChild(dl);bb.appendChild(sh);meta.appendChild(l);meta.appendChild(bb);
+  it.appendChild(pic);it.appendChild(meta);$("res").insertBefore(it,$("res").firstChild);
+}
+
+$("go").onclick=async function(){
+  if(busy)return;
+  var raw=$("prompt").value.trim();
+  if(raw.length<3){setStatus("Tulis prompt dulu.","err");return}
+  busy=true;$("go").disabled=true;$("go").textContent="Membuat...";
+  var w=clampDim($("w").value),h=clampDim($("h").value),u=+$("up").value,n=+$("cnt").value,png=bgMode==="nobg";
+  $("w").value=w;$("h").value=h;info();
+  var prompt=buildPrompt(),seedIn=$("seed").value.trim();
+  try{
+    for(var i=0;i<n;i++){
+      var seed=seedIn?(parseInt(seedIn,10)+i):Math.floor(Math.random()*1e9);
+      prog(i/n);setStatus("Membuat gambar "+(i+1)+" dari "+n+"...");
+      var blob=await fetchImage(genUrl(prompt,w,h,seed));
+      prog((i+0.5)/n);
+      if(png)blob=await removeBg(blob);else blob=await flatten(blob);
+      blob=await upscale(blob,u,png);
+      var di=await loadImg(blob);addResult(blob,di.naturalWidth,di.naturalHeight,png,seed);
+      prog((i+1)/n);
+    }
+    setStatus("Selesai. Tekan Simpan pada gambar yang kamu mau.");
+  }catch(e){setStatus(e.message||"Gagal membuat gambar","err")}
+  setTimeout(function(){prog(null)},800);
+  busy=false;$("go").disabled=false;$("go").textContent="Buat gambar";
+};
+})();
+</script>
+</body>
+</html>
